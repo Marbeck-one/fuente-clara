@@ -94,6 +94,31 @@ def test_timeout_y_max_tokens(monkeypatch):
     assert llm._max_tokens() == 500
 
 
+def test_compatibles_openai_reciben_reasoning_effort_solo_si_esta_definido(monkeypatch):
+    """DeepSeek y GLM razonan por defecto y tardan ~50 s por respuesta; LLM_RAZONAMIENTO=none lo apaga."""
+    vistas = []
+
+    class Cliente:
+        def __init__(self, **k):
+            self.chat = types.SimpleNamespace(completions=self)
+
+        def create(self, **k):
+            vistas.append(k)
+            mensaje = types.SimpleNamespace(content='{"ok": true}')
+            return types.SimpleNamespace(choices=[types.SimpleNamespace(message=mensaje)])
+
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=Cliente))
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-v4-flash")
+    monkeypatch.delenv("LLM_CADENA", raising=False)
+    monkeypatch.delenv("LLM_RAZONAMIENTO", raising=False)
+    assert llm.complete("sistema", "usuario") == {"ok": True}
+    assert "reasoning_effort" not in vistas[-1]
+    monkeypatch.setenv("LLM_RAZONAMIENTO", "None")
+    assert llm.complete("sistema", "usuario") == {"ok": True}
+    assert vistas[-1]["reasoning_effort"] == "none"
+
+
 def test_soporta_imagenes_solo_en_anthropic_y_google(monkeypatch):
     for proveedor, esperado in [("anthropic", True), ("google", True), ("openai", False)]:
         monkeypatch.setenv("LLM_PROVIDER", proveedor)

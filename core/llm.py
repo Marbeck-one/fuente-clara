@@ -126,6 +126,16 @@ def _opcionales(modelo=""):
     return {"temperature": float(temperatura)} if temperatura else {}
 
 
+def _razonamiento():
+    """reasoning_effort para los compatibles con OpenAI (LLM_RAZONAMIENTO), o nada si no está definido.
+
+    Los modelos que razonan (DeepSeek, GLM) gastan la mayor parte del tiempo en eso: con "none", el filtro baja de ~8 s a ~2 s
+    y la respuesta de Explícame de ~50 s a pocos segundos. No se envía por defecto porque no todos los modelos lo aceptan.
+    """
+    valor = os.getenv("LLM_RAZONAMIENTO", "").strip().lower()
+    return {"reasoning_effort": valor} if valor else {}
+
+
 def _timeout():
     """Segundos máximos de espera por llamada, o None para usar el valor del cliente."""
     valor = os.getenv("LLM_TIMEOUT", "").strip()
@@ -244,7 +254,7 @@ def _llamar_proveedor(system, user, imagen=None, eslabon=None, reintentos=True):
     r = cliente.chat.completions.create(
         model=modelo, max_tokens=max_tokens, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-        **_opcionales(modelo))
+        **_opcionales(modelo), **_razonamiento())
     return r.choices[0].message.content or ""
 
 
